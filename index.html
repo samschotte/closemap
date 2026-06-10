@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Financial period close — Interactive Map</title>
+<style>
+  :root{
+    --font:'Segoe UI Variable','Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    --bg:#f3f2f1; --surface:#ffffff; --surface-2:#faf9f8;
+    --stroke:#e1dfdd; --stroke-strong:#c8c6c4;
+    --ink:#201f1e; --ink-2:#605e5c; --ink-3:#8a8886;
+    --brand:#0f6cbd; --brand-2:#115ea3;
+    --shadow:0 1.6px 3.6px rgba(0,0,0,.10),0 .3px .9px rgba(0,0,0,.07);
+    --shadow-lg:0 6.4px 14.4px rgba(0,0,0,.13),0 1.2px 3.6px rgba(0,0,0,.10);
+    --radius:8px;
+    --ready-bg:#dff6dd; --ready-br:#0e700e; --ready-ink:#0b5a0b;
+    --blocked-bg:#fff4ce; --blocked-br:#9d5d00; --blocked-ink:#6a4700;
+    --overdue-bg:#fde7e9; --overdue-br:#c50f1f; --overdue-ink:#a4262c;
+    --prog-bg:#eff6fc; --prog-br:#0f6cbd; --prog-ink:#115ea3;
+    --done-bg:#e6efe6; --done-br:#5a8a5a; --done-ink:#3b5e3b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1b1a19; --surface:#252423; --surface-2:#2b2a29;
+      --stroke:#3b3a39; --stroke-strong:#484644;
+      --ink:#f3f2f1; --ink-2:#c8c6c4; --ink-3:#979593;
+      --brand:#479ef5; --brand-2:#62abf5;
+      --shadow:0 1.6px 3.6px rgba(0,0,0,.4); --shadow-lg:0 6.4px 14.4px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1560px;margin:0 auto;padding:16px 20px 20px}
+  .crumb{font-size:12.5px;color:var(--ink-2);margin:0 0 4px}
+  .crumb .caret{font-size:10px;color:var(--ink-3);margin-inline-start:2px}
+  .page-title{margin:0 0 10px;font-size:22px;font-weight:600;letter-spacing:-.005em;color:var(--ink)}
+  .period-row{margin:0 0 14px}
+  .period-select{font:inherit;font-size:13px;padding:6px 28px 6px 10px;border:1px solid var(--stroke-strong);
+    border-radius:2px;background:var(--surface);color:var(--ink);min-width:150px;cursor:pointer}
+  .period-select:focus{outline:2px solid var(--brand);outline-offset:1px}
+  .section-header{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;
+    color:var(--ink);margin:18px 0 10px;user-select:none}
+  .section-header .caret{font-size:11px;color:var(--ink-2);width:10px;display:inline-block;text-align:center}
+  .section-card{background:var(--surface);border:1px solid var(--stroke);border-radius:2px;padding:14px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 12px}
+  .seg{display:inline-flex;background:var(--surface);border:1px solid var(--stroke);
+    border-radius:999px;padding:3px;box-shadow:var(--shadow)}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);
+    font:inherit;font-weight:600;font-size:13px;padding:7px 16px;border-radius:999px;cursor:pointer;transition:.15s}
+  .seg button:hover{color:var(--ink);background:var(--surface-2)}
+  .seg button.active{background:var(--brand);color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+  .seg-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);margin-inline-end:2px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin-inline-start:auto}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--stroke);
+    border-radius:999px;padding:5px 12px 5px 9px;cursor:pointer;user-select:none;box-shadow:var(--shadow);font-size:12.5px;font-weight:600;transition:.15s}
+  .chip:hover{border-color:var(--stroke-strong)}
+  .chip .dot{width:13px;height:13px;border-radius:4px;border:2px solid}
+  .chip .ct{color:var(--ink-3);font-weight:600;font-variant-numeric:tabular-nums}
+  .chip.off{opacity:.4}
+  .chip.static{cursor:default;opacity:.55}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 4px}
+  .kpi{background:#0c2d52;border:1px solid #0c2d52;border-radius:2px;padding:14px 16px;
+    min-height:96px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:none;color:#fff}
+  .kpi .v{font-size:32px;font-weight:600;letter-spacing:-.01em;color:#fff;line-height:1.05}
+  .kpi .l{font-size:13px;color:#e6edf5;font-weight:400;text-transform:none;letter-spacing:0;margin-top:auto}
+  .kpi .s{display:none}
+  .board{background:transparent;border:0;border-radius:0;box-shadow:none;overflow:auto;margin-top:4px}
+  svg{display:block;font-family:var(--font)}
+  .lane-bg{fill:var(--surface-2)}
+  .lane-bg.alt{fill:var(--surface)}
+  .lane-label{fill:var(--ink);font-size:12.5px;font-weight:700}
+  .lane-count{fill:var(--ink-3);font-size:10.5px;font-weight:600}
+  .ent-tag{fill:var(--ink-3);font-size:9.5px;font-weight:700;letter-spacing:.06em}
+  .axis-day{fill:var(--ink-2);font-size:11.5px;font-weight:600}
+  .axis-dow{fill:var(--ink-3);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .grid-line{stroke:var(--stroke);stroke-width:1}
+  .grid-line.major{stroke:var(--stroke-strong);stroke-dasharray:0}
+  .node rect{rx:7;stroke-width:2;transition:filter .12s,opacity .12s}
+  .node text{font-size:10.7px;font-weight:600;pointer-events:none}
+  .node{cursor:default}
+  .node:hover rect{filter:brightness(.97) drop-shadow(0 2px 5px rgba(0,0,0,.22))}
+  .node.dim{opacity:.16}
+  .arrow{fill:none;stroke-width:1.4;opacity:.5}
+  .arrow.seq{stroke:var(--ink-3)}
+  .arrow.conv{stroke:#c50f1f;opacity:.42;stroke-dasharray:5 4}
+  .arrow.final{stroke:var(--ink);stroke-width:1.9;opacity:.8}
+  .arrow.dim{opacity:.07}
+  .arrow.hot{opacity:.95;stroke-width:2.6}
+  .note{font-size:11.5px;color:var(--ink-3);margin:14px 2px 4px;line-height:1.5}
+  .tip{position:fixed;z-index:50;pointer-events:none;max-width:280px;background:var(--surface);
+    border:1px solid var(--stroke-strong);border-radius:10px;box-shadow:var(--shadow-lg);padding:11px 13px;opacity:0;transform:translateY(4px);transition:opacity .1s}
+  .tip.show{opacity:1;transform:none}
+  .tip h4{margin:0 0 6px;font-size:13px;font-weight:700}
+  .tip .row{display:flex;gap:8px;font-size:12px;margin:2px 0}
+  .tip .row b{color:var(--ink-2);font-weight:600;min-width:64px}
+  .tip .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1.5px solid}
+  .foot{font-size:11px;color:var(--ink-3);text-align:center;margin:16px 0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb">My view <span class="caret">⌄</span></div>
+  <h1 class="page-title">Financial period close</h1>
+  <div class="period-row">
+    <select class="period-select" id="periodSel" aria-label="Period">
+      <option value="May 2026">May 2026</option>
+      <option value="June 2026" selected>June 2026</option>
+    </select>
+  </div>
+
+  <div class="section-header"><span class="caret">⌄</span> Summary</div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="section-header"><span class="caret">⌄</span> Tasks and status</div>
+  <div class="section-card">
+    <div class="toolbar">
+      <span class="seg-label">Legal entity</span>
+      <div class="seg" id="entSeg">
+        <button data-mode="COCO" class="active">COCO</button>
+        <button data-mode="USMF">USMF</button>
+        <button data-mode="Both">Both</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="board"><div id="chart"></div></div>
+
+    <p class="note" id="caveat"></p>
+  </div>
+
+  <p class="foot">Source: Dynamics 365 Finance &amp; Operations · Financial period close · “June 2026” closing schedule. Dependency arrows reflect the inferred close sequence from task due-date ordering and the system’s “Blocked (dependency)” flags.</p>
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+const DATA = [{"task":"Post pending vendor invoices","area":"Accounts payable","company":"COCO","owner":"April Stewart","due":"2026-07-01T10:30:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Post pending vendor invoices","area":"Accounts payable","company":"USMF","owner":"April Stewart","due":"2026-07-01T10:30:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Post open payment journals","area":"Accounts payable","company":"COCO","owner":"April Stewart","due":"2026-07-01T23:00:00","flag":"At risk","blocked":false,"status":"Completed"},{"task":"Post open payment journals","area":"Accounts payable","company":"USMF","owner":"April Stewart","due":"2026-07-01T23:00:00","flag":"At risk","blocked":false,"status":"Completed"},{"task":"Currency revaluation","area":"Accounts payable","company":"COCO","owner":"Theresa Jayne","due":"2026-07-01T23:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Currency revaluation","area":"Accounts payable","company":"USMF","owner":"Ken MacConnell","due":"2026-07-01T23:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Accounts payable","company":"COCO","owner":"Theresa Jayne","due":"2026-07-02T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Accounts payable","company":"USMF","owner":"Ken MacConnell","due":"2026-07-02T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Verify vendor aging","area":"Accounts payable","company":"COCO","owner":"April Stewart","due":"2026-07-02T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Verify vendor aging","area":"Accounts payable","company":"USMF","owner":"April Stewart","due":"2026-07-02T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Accounts payable","company":"COCO","owner":"Ken MacConnell","due":"2026-07-02T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Accounts payable","company":"USMF","owner":"Ken MacConnell","due":"2026-07-02T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Finalize period billing","area":"Accounts receivable","company":"COCO","owner":"Arnie Mondloch","due":"2026-06-30T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Finalize period billing","area":"Accounts receivable","company":"USMF","owner":"Arnie Mondloch","due":"2026-06-30T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Verify customer aging","area":"Accounts receivable","company":"COCO","owner":"Arnie Mondloch","due":"2026-07-01T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Verify customer aging","area":"Accounts receivable","company":"USMF","owner":"Arnie Mondloch","due":"2026-07-01T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Post open payment journals","area":"Accounts receivable","company":"COCO","owner":"Arnie Mondloch","due":"2026-07-01T10:30:00","flag":"At risk","blocked":false,"status":"Completed"},{"task":"Post open payment journals","area":"Accounts receivable","company":"USMF","owner":"Arnie Mondloch","due":"2026-07-01T10:30:00","flag":"At risk","blocked":false,"status":"Completed"},{"task":"Currency revaluation","area":"Accounts receivable","company":"COCO","owner":"Theresa Jayne","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Generate collection letters","area":"Accounts receivable","company":"COCO","owner":"Connie Vrettos","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Generate interest notes","area":"Accounts receivable","company":"COCO","owner":"Connie Vrettos","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Currency revaluation","area":"Accounts receivable","company":"USMF","owner":"Ken MacConnell","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Generate collection letters","area":"Accounts receivable","company":"USMF","owner":"Connie Vrettos","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Generate interest notes","area":"Accounts receivable","company":"USMF","owner":"Connie Vrettos","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Accounts receivable","company":"COCO","owner":"Theresa Jayne","due":"2026-07-02T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Accounts receivable","company":"USMF","owner":"Ken MacConnell","due":"2026-07-02T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Send customer statements","area":"Accounts receivable","company":"COCO","owner":"Arnie Mondloch","due":"2026-07-02T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Send customer statements","area":"Accounts receivable","company":"USMF","owner":"Arnie Mondloch","due":"2026-07-02T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Accounts receivable","company":"COCO","owner":"Ken MacConnell","due":"2026-07-02T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Accounts receivable","company":"USMF","owner":"Ken MacConnell","due":"2026-07-02T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Bank account reconciliation","area":"Bank","company":"COCO","owner":"Oscar Morales","due":"2026-07-02T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Bank account reconciliation","area":"Bank","company":"USMF","owner":"Oscar Morales","due":"2026-07-02T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Reconcile to General ledger","area":"Bank","company":"COCO","owner":"Oscar Morales","due":"2026-07-03T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Bank","company":"USMF","owner":"Oscar Morales","due":"2026-07-03T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Bank","company":"COCO","owner":"Ken MacConnell","due":"2026-07-03T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Bank","company":"USMF","owner":"Ken MacConnell","due":"2026-07-03T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Process depreciation","area":"Fixed assets","company":"COCO","owner":"Theresa Jayne","due":"2026-06-30T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Process depreciation","area":"Fixed assets","company":"USMF","owner":"Ken MacConnell","due":"2026-06-30T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Adjust fixed asset valuation","area":"Fixed assets","company":"COCO","owner":"Theresa Jayne","due":"2026-06-30T10:30:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Adjust fixed asset valuation","area":"Fixed assets","company":"USMF","owner":"Ken MacConnell","due":"2026-06-30T10:30:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Reconcile to General ledger","area":"Fixed assets","company":"COCO","owner":"Theresa Jayne","due":"2026-06-30T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Fixed assets","company":"USMF","owner":"Ken MacConnell","due":"2026-06-30T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Fixed assets","company":"COCO","owner":"Ken MacConnell","due":"2026-07-01T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Fixed assets","company":"USMF","owner":"Ken MacConnell","due":"2026-07-01T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Post accrual transactions","area":"General ledger","company":"COCO","owner":"Theresa Jayne","due":"2026-07-02T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Process allocations","area":"General ledger","company":"COCO","owner":"Theresa Jayne","due":"2026-07-02T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Post accrual transactions","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-02T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Process allocations","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-02T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Stop period","area":"General ledger","company":"COCO","owner":"Ken MacConnell","due":"2026-07-06T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-06T00:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"General journal adjustments","area":"General ledger","company":"COCO","owner":"Theresa Jayne","due":"2026-07-06T10:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"General journal adjustments","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-06T10:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Currency revaluation","area":"General ledger","company":"COCO","owner":"Theresa Jayne","due":"2026-07-06T11:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Currency revaluation","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-06T11:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Balance sheet","area":"General ledger","company":"COCO","owner":"Ken MacConnell","due":"2026-07-07T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Detailed trial balance","area":"General ledger","company":"COCO","owner":"Ken MacConnell","due":"2026-07-07T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Income statement","area":"General ledger","company":"COCO","owner":"Ken MacConnell","due":"2026-07-07T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Detailed trial balance","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-07T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Income statement","area":"General ledger","company":"USMF","owner":"Ken MacConnell","due":"2026-07-07T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Adjust and close inventory","area":"Inventory","company":"COCO","owner":"Theresa Jayne","due":"2026-07-01T00:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Adjust and close inventory","area":"Inventory","company":"USMF","owner":"Ken MacConnell","due":"2026-07-01T00:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Reconcile to General ledger","area":"Inventory","company":"COCO","owner":"Theresa Jayne","due":"2026-07-01T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Inventory","company":"COCO","owner":"Ken MacConnell","due":"2026-07-01T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Inventory","company":"USMF","owner":"Ken MacConnell","due":"2026-07-01T17:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Post timesheets","area":"Project","company":"COCO","owner":"June Low","due":"2026-06-30T17:00:00","flag":"At risk","blocked":false,"status":"Completed"},{"task":"Post timesheets","area":"Project","company":"USMF","owner":"June Low","due":"2026-06-30T17:00:00","flag":"At risk","blocked":false,"status":"Completed"},{"task":"Accrue revenue","area":"Project","company":"COCO","owner":"June Low","due":"2026-07-01T00:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Accrue revenue","area":"Project","company":"USMF","owner":"June Low","due":"2026-07-01T00:00:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Reconcile to General ledger","area":"Project","company":"COCO","owner":"June Low","due":"2026-07-01T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Project","company":"USMF","owner":"June Low","due":"2026-07-01T16:30:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Project","company":"COCO","owner":"Ken MacConnell","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Project","company":"USMF","owner":"Ken MacConnell","due":"2026-07-01T23:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Reconcile to General ledger","area":"Tax","company":"COCO","owner":"Theresa Jayne","due":"2026-07-03T16:30:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Reconcile to General ledger","area":"Tax","company":"USMF","owner":"Ken MacConnell","due":"2026-07-03T16:30:00","flag":"At risk","blocked":false,"status":"Ready"},{"task":"Stop period","area":"Tax","company":"COCO","owner":"Ken MacConnell","due":"2026-07-03T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"},{"task":"Stop period","area":"Tax","company":"USMF","owner":"Ken MacConnell","due":"2026-07-03T17:00:00","flag":"At risk","blocked":true,"status":"Blocked"}];
+
+const AREAS = ['Fixed assets','Project','Inventory','Accounts payable','Accounts receivable','Bank','Tax','General ledger'];
+const STATUS = {
+  Ready:    {label:'Ready to start', bg:'--ready-bg', br:'--ready-br', ink:'--ready-ink'},
+  Blocked:  {label:'Blocked (dependency)', bg:'--blocked-bg', br:'--blocked-br', ink:'--blocked-ink'},
+  Overdue:  {label:'Overdue', bg:'--overdue-bg', br:'--overdue-br', ink:'--overdue-ink'},
+  InProgress:{label:'In progress', bg:'--prog-bg', br:'--prog-br', ink:'--prog-ink'},
+  Completed:{label:'Completed', bg:'--done-bg', br:'--done-br', ink:'--done-ink'}
+};
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// timeline
+const T0 = new Date('2026-06-30T00:00:00');
+const T1 = new Date('2026-07-07T22:00:00');
+const span = T1 - T0;
+
+// geometry
+const LABEL_W = 158, RIGHT_PAD = 30, AXIS_H = 46, ROW_H = 38, NODE_W = 150, NODE_H = 30;
+const SUB_PAD_TOP = 16, LANE_GAP = 10;
+const SVG_W = 1520;
+const plotL = LABEL_W, plotR = SVG_W - RIGHT_PAD, plotW = plotR - plotL;
+const halfW = NODE_W/2;
+
+function scaleX(d){
+  const x = plotL + ((new Date(d) - T0)/span)*plotW;
+  return Math.max(plotL+halfW+2, Math.min(plotR-halfW-2, x));
+}
+function assignRows(tasks){
+  const rowsEnd = []; // right edge x per row
+  tasks.forEach(t=>{
+    const x = scaleX(t.due), left = x-halfW-6, right = x+halfW+6;
+    let r = rowsEnd.findIndex(e => left >= e);
+    if(r === -1){ r = rowsEnd.length; rowsEnd.push(right); }
+    else rowsEnd[r] = right;
+    t._row = r; t._x = x;
+  });
+  return rowsEnd.length || 1;
+}
+const fmtTime = d => new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const trunc = (s,n)=> s.length>n ? s.slice(0,n-1)+'…' : s;
+
+let MODE = 'COCO';
+const hidden = new Set();
+const pos = {}; // uid -> {x,y}
+const uid = (e,a,t)=> e+'|'+a+'|'+t;
+
+function build(){
+  const ents = MODE==='Both' ? ['COCO','USMF'] : [MODE];
+  Object.keys(pos).forEach(k=>delete pos[k]);
+  let y = AXIS_H + 6;
+  const lanes = [];
+  AREAS.forEach((area,ai)=>{
+    const areaTop = y; const subs = [];
+    ents.forEach(ent=>{
+      const tasks = DATA.filter(d=>d.area===area && d.company===ent).sort((a,b)=>new Date(a.due)-new Date(b.due));
+      const nrows = assignRows(tasks);
+      const subTop = y;
+      tasks.forEach(t=>{
+        const cy = subTop + SUB_PAD_TOP + t._row*ROW_H + NODE_H/2;
+        pos[uid(ent,area,t.task)] = {x:t._x, y:cy};
+        t._cy = cy;
+      });
+      const subH = SUB_PAD_TOP + nrows*ROW_H + 6;
+      subs.push({ent,subTop,subH,tasks, showTag: ents.length>1});
+      y += subH;
+    });
+    lanes.push({area,ai,areaTop,areaH:y-areaTop,subs});
+    y += LANE_GAP;
+  });
+  const H = y + 8;
+  render(lanes,H,ents);
+}
+
+function arc(p1,p2){
+  const dx = Math.max(28,(p2.x-p1.x)*0.45);
+  const sx=p1.x+halfW, sy=p1.y, tx=p2.x-halfW, ty=p2.y;
+  if(tx<=sx){ // target not to the right: route with vertical-ish curve
+    return `M${p1.x},${p1.y+NODE_H/2} C${p1.x},${p1.y+34} ${p2.x},${p2.y-34} ${p2.x},${p2.y-NODE_H/2}`;
+  }
+  return `M${sx},${sy} C${sx+dx},${sy} ${tx-dx},${ty} ${tx},${ty}`;
+}
+
+function render(lanes,H,ents){
+  let arrows='', nodes='', lanebg='', axis='';
+
+  // day gridlines + axis
+  for(let k=0;k<=8;k++){
+    const d=new Date(T0.getTime()+k*864e5);
+    const x=plotL+(k*864e5/span)*plotW; if(x>plotR+1) break;
+    axis+=`<line class="grid-line ${k? '':'major'}" x1="${x}" y1="${AXIS_H}" x2="${x}" y2="${H}"/>`;
+    axis+=`<text class="axis-dow" x="${x+6}" y="18">${d.toLocaleDateString('en-US',{weekday:'short'})}</text>`;
+    axis+=`<text class="axis-day" x="${x+6}" y="34">${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</text>`;
+  }
+  axis+=`<line class="grid-line major" x1="${plotL}" y1="${AXIS_H}" x2="${SVG_W}" y2="${AXIS_H}"/>`;
+
+  // lane backgrounds + labels + entity tags
+  lanes.forEach(L=>{
+    const cnt = L.subs.reduce((a,s)=>a+s.tasks.length,0);
+    lanebg+=`<rect class="lane-bg ${L.ai%2?'alt':''}" x="0" y="${L.areaTop}" width="${SVG_W}" height="${L.areaH}"/>`;
+    lanebg+=`<line class="grid-line" x1="0" y1="${L.areaTop}" x2="${SVG_W}" y2="${L.areaTop}"/>`;
+    lanebg+=`<text class="lane-label" x="14" y="${L.areaTop+20}">${L.area}</text>`;
+    lanebg+=`<text class="lane-count" x="14" y="${L.areaTop+35}">${cnt} task${cnt!==1?'s':''}</text>`;
+    lanebg+=`<line class="grid-line major" x1="${LABEL_W}" y1="${L.areaTop}" x2="${LABEL_W}" y2="${L.areaTop+L.areaH}"/>`;
+    if(L.subs.length>1){
+      L.subs.forEach(s=>{
+        lanebg+=`<text class="ent-tag" x="${LABEL_W+8}" y="${s.subTop+12}">${s.ent}</text>`;
+      });
+    }
+  });
+
+  // dependency arrows per entity
+  ents.forEach(ent=>{
+    AREAS.forEach(area=>{
+      const ts=DATA.filter(d=>d.area===area&&d.company===ent).sort((a,b)=>new Date(a.due)-new Date(b.due));
+      for(let i=0;i<ts.length-1;i++){
+        const p1=pos[uid(ent,area,ts[i].task)],p2=pos[uid(ent,area,ts[i+1].task)];
+        if(p1&&p2) arrows+=`<path class="arrow seq" data-ent="${ent}" d="${arc(p1,p2)}" marker-end="url(#ah)"/>`;
+      }
+    });
+    const glStop=pos[uid(ent,'General ledger','Stop period')];
+    AREAS.filter(a=>a!=='General ledger').forEach(area=>{
+      const sp=pos[uid(ent,area,'Stop period')];
+      if(sp&&glStop) arrows+=`<path class="arrow conv" data-ent="${ent}" d="${arc(sp,glStop)}" marker-end="url(#ahr)"/>`;
+    });
+    ['Balance sheet','Detailed trial balance','Income statement'].forEach(fin=>{
+      const f=pos[uid(ent,'General ledger',fin)];
+      if(glStop&&f) arrows+=`<path class="arrow final" data-ent="${ent}" d="${arc(glStop,f)}" marker-end="url(#ahk)"/>`;
+    });
+  });
+
+  // nodes
+  lanes.forEach(L=>L.subs.forEach(s=>s.tasks.forEach(t=>{
+    const st=STATUS[t.status]||STATUS.Blocked;
+    const bg=cssv(st.bg),br=cssv(st.br),ink=cssv(st.ink);
+    const x=t._x-halfW, ny=t._cy-NODE_H/2;
+    const dim = hidden.has(t.status)?' dim':'';
+    const id=uid(s.ent,t.area,t.task);
+    const done = t.status==='Completed';
+    const check = done
+      ? `<g transform="translate(${x+7},${t._cy-7})"><circle cx="7" cy="7" r="7.5" fill="${br}"/>`+
+        `<path d="M3.5,7.3 L6,9.8 L10.6,4.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>`
+      : '';
+    const tx = done ? t._x+9 : t._x;
+    nodes+=`<g class="node${dim}" data-uid="${id}" data-status="${t.status}">`+
+      `<rect x="${x}" y="${ny}" width="${NODE_W}" height="${NODE_H}" fill="${bg}" stroke="${br}"/>`+
+      `<text x="${tx}" y="${t._cy+3.6}" text-anchor="middle" fill="${ink}"${done?' text-decoration="line-through"':''}>${trunc(t.task,done?18:21)}</text>`+
+      check+
+      `</g>`;
+  })));
+
+  const defs=`<defs>
+    <marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3.2" orient="auto"><path d="M0,0 L6.5,3.2 L0,6.4 Z" fill="${cssv('--ink-3')}"/></marker>
+    <marker id="ahr" markerWidth="7" markerHeight="7" refX="6" refY="3.2" orient="auto"><path d="M0,0 L6.5,3.2 L0,6.4 Z" fill="#c50f1f"/></marker>
+    <marker id="ahk" markerWidth="8" markerHeight="8" refX="6.4" refY="3.6" orient="auto"><path d="M0,0 L7.2,3.6 L0,7.2 Z" fill="${cssv('--ink')}"/></marker>
+  </defs>`;
+
+  document.getElementById('chart').innerHTML =
+    `<svg width="${SVG_W}" height="${H}" viewBox="0 0 ${SVG_W} ${H}">`+
+    defs+`<g>${lanebg}</g><g>${axis}</g><g id="arrowG">${arrows}</g><g id="nodeG">${nodes}</g></svg>`;
+
+  wireNodes();
+}
+
+const tip=document.getElementById('tip');
+function wireNodes(){
+  document.querySelectorAll('.node').forEach(g=>{
+    g.addEventListener('mouseenter',e=>{
+      const id=g.getAttribute('data-uid');
+      const [ent,area,task]=id.split('|');
+      const d=DATA.find(x=>x.company===ent&&x.area===area&&x.task===task);
+      if(!d) return;
+      const st=STATUS[d.status]||STATUS.Blocked;
+      tip.innerHTML=`<h4>${d.task}</h4>`+
+        `<div class="row"><b>Entity</b><span>${d.company}</span></div>`+
+        `<div class="row"><b>Area</b><span>${d.area}</span></div>`+
+        `<div class="row"><b>Owner</b><span>${d.owner}</span></div>`+
+        `<div class="row"><b>Due</b><span>${fmtTime(d.due)}</span></div>`+
+        `<div class="row"><b>Status</b><span class="pill" style="background:${cssv(st.bg)};border-color:${cssv(st.br)};color:${cssv(st.ink)}">${st.label}</span></div>`;
+      tip.classList.add('show');
+      // highlight arrows touching this entity
+      document.querySelectorAll('#arrowG .arrow').forEach(a=>{
+        a.classList.toggle('dim', a.getAttribute('data-ent')!==ent);
+      });
+    });
+    g.addEventListener('mousemove',e=>{
+      let x=e.clientX+14,y=e.clientY+14;
+      const r=tip.getBoundingClientRect();
+      if(x+r.width>innerWidth) x=e.clientX-r.width-14;
+      if(y+r.height>innerHeight) y=e.clientY-r.height-14;
+      tip.style.left=x+'px'; tip.style.top=y+'px';
+    });
+    g.addEventListener('mouseleave',()=>{
+      tip.classList.remove('show');
+      document.querySelectorAll('#arrowG .arrow').forEach(a=>a.classList.remove('dim'));
+    });
+  });
+}
+
+// legend + kpis
+function counts(){
+  const ents = MODE==='Both' ? ['COCO','USMF'] : [MODE];
+  const d=DATA.filter(x=>ents.includes(x.company));
+  const c={}; d.forEach(x=>c[x.status]=(c[x.status]||0)+1); return {d,c};
+}
+function buildLegend(){
+  const {c}=counts();
+  const order=['Ready','Blocked','Overdue','InProgress','Completed'];
+  document.getElementById('legend').innerHTML=order.map(k=>{
+    const s=STATUS[k],n=c[k]||0,present=n>0;
+    const cls='chip'+(present?'':' static')+(hidden.has(k)?' off':'');
+    return `<span class="${cls}" data-status="${k}" ${present?'':'aria-disabled="true"'}>`+
+      `<span class="dot" style="background:${cssv(s.bg)};border-color:${cssv(s.br)}"></span>`+
+      `${s.label}<span class="ct">${n}</span></span>`;
+  }).join('');
+  document.querySelectorAll('#legend .chip:not(.static)').forEach(ch=>{
+    ch.addEventListener('click',()=>{
+      const k=ch.getAttribute('data-status');
+      if(hidden.has(k)) hidden.delete(k); else hidden.add(k);
+      ch.classList.toggle('off');
+      document.querySelectorAll(`.node[data-status="${k}"]`).forEach(n=>n.classList.toggle('dim',hidden.has(k)));
+    });
+  });
+}
+function buildKpis(){
+  const {d,c}=counts();
+  const ents = MODE==='Both' ? ['COCO','USMF'] : [MODE];
+  const last=d.reduce((m,x)=> new Date(x.due)>new Date(m)?x.due:m, d[0].due);
+  const owners=new Set(d.map(x=>x.owner)).size;
+  const K=[
+    {v:d.length,l:'Tasks',s:ents.join(' + ')},
+    {v:(c.Completed||0),l:'Completed',s:'posted & verified'},
+    {v:(c.Ready||0),l:'Ready to start',s:'no blockers'},
+    {v:(c.Blocked||0),l:'Blocked',s:'awaiting dependency'},
+    {v:owners,l:'Owners',s:'responsible parties'},
+    {v:new Date(last).toLocaleDateString('en-US',{month:'short',day:'numeric'}),l:'Close completes',s:'final statements due'}
+  ];
+  document.getElementById('kpis').innerHTML=K.map(k=>`<div class="kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div><div class="s">${k.s}</div></div>`).join('');
+}
+function buildCaveat(){
+  const txt = MODE==='Both'
+    ? 'Showing both legal entities stacked within each area lane (COCO above, USMF below). The two entities run the same close template with their own owners and timing.'
+    : (MODE==='USMF'
+       ? 'USMF mirrors COCO’s close structure; here all USMF tasks roll up to Ken MacConnell except Project (June Low), Bank (Oscar Morales), AR billing/statements (Arnie Mondloch) and collections/interest (Connie Vrettos).'
+       : 'COCO close — 39 tasks across 8 areas. Switch to USMF or Both to compare entities.');
+  document.getElementById('caveat').textContent=txt;
+}
+
+document.getElementById('entSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  MODE=b.getAttribute('data-mode');
+  document.querySelectorAll('#entSeg button').forEach(x=>x.classList.toggle('active',x===b));
+  buildLegend(); buildKpis(); buildCaveat(); build();
+});
+
+// Period selector — mock-up only. June 2026 holds the live data; selecting
+// May 2026 just keeps the dropdown value (no data is wired for prior periods).
+document.getElementById('periodSel').addEventListener('change',()=>{ /* mock */ });
+
+buildLegend(); buildKpis(); buildCaveat(); build();
+</script>
+</body>
+</html>
